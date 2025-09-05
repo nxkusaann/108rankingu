@@ -1,0 +1,468 @@
+!DOCTYPE html
+html lang=ja
+head
+    meta charset=UTF-8
+    meta name=viewport content=width=device-width, initial-scale=1.0
+    title108Mフェス参加者ランキングtitle
+    !-- Tailwind CSS を CDN で読み込み --
+    script src=httpscdn.tailwindcss.comscript
+    style
+        @import url('httpsfonts.googleapis.comcss2family=Interwght@400;700&display=swap');
+        body {
+            font-family 'Inter', sans-serif;
+            background-color #f3f4f6;
+            color #1f2937;
+            display flex;
+            justify-content center;
+            align-items center;
+            min-height 100vh;
+        }
+        .container {
+            max-width 600px;
+            width 100%;
+            padding 1.5rem;
+        }
+        .btn {
+            background-color #4f46e5;
+            color white;
+            padding 0.75rem 1.5rem;
+            border-radius 9999px;
+            font-weight 700;
+            transition all 0.2s ease-in-out;
+            box-shadow 0 4px 6px -1px rgb(0 0 0  0.1), 0 2px 4px -2px rgb(0 0 0  0.1);
+        }
+        .btnhover {
+            background-color #4338ca;
+            transform translateY(-2px);
+        }
+        .btn-red {
+            background-color #ef4444;
+        }
+        .btn-redhover {
+            background-color #dc2626;
+        }
+        .message-box {
+            position fixed;
+            top 50%;
+            left 50%;
+            transform translate(-50%, -50%);
+            background-color white;
+            padding 2rem;
+            border-radius 1rem;
+            box-shadow 0 10px 15px -3px rgb(0 0 0  0.1), 0 4px 6px -4px rgb(0 0 0  0.1);
+            z-index 100;
+            max-width 400px;
+            text-align center;
+        }
+        .message-overlay {
+            position fixed;
+            top 0;
+            left 0;
+            width 100%;
+            height 100%;
+            background-color rgba(0, 0, 0, 0.5);
+            z-index 99;
+        }
+    style
+head
+body class=bg-gray-100 flex items-center justify-center min-h-screen
+
+div id=message-containerdiv
+
+div class=container
+    !-- ユーザー向け画面 --
+    div id=user-view class=space-y-6
+        div class=bg-white rounded-xl shadow-lg p-6
+            h1 class=text-3xl font-bold text-center text-gray-800108Mフェス参加者ランキングh1
+            p class=text-center text-gray-600ニックネームとポイントを入れて、みんなに差をつけよう！p
+        div
+
+        !-- 入力フォーム --
+        div class=bg-gray-50 p-6 rounded-xl shadow-inner space-y-4
+            div class=flex flex-col
+                label for=nickname-input class=text-sm font-medium text-gray-700 mb-1ニックネームlabel
+                input type=text id=nickname-input class=w-full px-4 py-2 rounded-lg border border-gray-300 focusoutline-none focusring-2 focusring-indigo-500 placeholder=ニックネームを入力
+            div
+            div class=flex flex-col
+                label for=points-input class=text-sm font-medium text-gray-700 mb-1ポイントlabel
+                input type=number id=points-input class=w-full px-4 py-2 rounded-lg border border-gray-300 focusoutline-none focusring-2 focusring-indigo-500 placeholder=ポイントを入力 value=0
+            div
+            button id=submit-button class=btn w-fullポイントを送信button
+        div
+        
+        !-- 自分の情報表示 --
+        div id=user-info class=bg-indigo-50 p-4 rounded-xl shadow-inner text-center hidden
+            p class=font-bold text-indigo-700あなたの情報p
+            p class=text-sm text-indigo-600ID span id=user-idspanp
+            p class=text-lg font-bold mt-2あなたのランキング span id=user-rank class=text-indigo-800spanp
+        div
+
+        !-- 管理者ログインフォーム --
+        div id=admin-login-section class=bg-gray-200 p-6 rounded-xl shadow-inner space-y-4
+            h2 class=text-xl font-bold text-center text-gray-700管理者ログインh2
+            div class=flex flex-col
+                label for=admin-password class=text-sm font-medium text-gray-700 mb-1パスワードlabel
+                input type=password id=admin-password class=w-full px-4 py-2 rounded-lg border border-gray-300 focusoutline-none focusring-2 focusring-indigo-500 placeholder=管理者パスワードを入力
+            div
+            button id=admin-login-button class=btn w-fullログインbutton
+        div
+
+        !-- ランキングリスト --
+        div class=bg-white p-6 rounded-xl shadow-lg
+            h2 class=text-2xl font-bold text-center text-gray-800 mb-4現在のランキングh2
+            ul id=leaderboard-list class=space-y-3
+                !-- ランキング項目はここに動的に追加されます --
+            ul
+        div
+    div
+
+    !-- 管理者向け画面 (初期状態では非表示) --
+    div id=admin-view class=space-y-6 hidden
+        div class=bg-white rounded-xl shadow-lg p-6
+            div class=flex justify-between items-center mb-4
+                h1 class=text-3xl font-bold text-gray-800管理者ページh1
+                button id=admin-logout-button class=btn text-sm py-1 px-3ログアウトbutton
+            div
+            p class=text-center text-gray-600ランキングの削除・管理ができます。p
+        div
+        
+        !-- ランキング管理リスト --
+        div class=bg-white p-6 rounded-xl shadow-lg
+            h2 class=text-2xl font-bold text-center text-gray-800 mb-4ランキング管理h2
+            ul id=admin-leaderboard-list class=space-y-3
+                !-- 管理者用のランキング項目はここに動的に追加されます --
+            ul
+        div
+    div
+div
+
+script type=module
+    import { initializeApp } from httpswww.gstatic.comfirebasejs11.6.1firebase-app.js;
+    import { getAuth, signInAnonymously, signInWithCustomToken, onAuthStateChanged } from httpswww.gstatic.comfirebasejs11.6.1firebase-auth.js;
+    import { getFirestore, doc, setDoc, onSnapshot, collection, query, deleteDoc } from httpswww.gstatic.comfirebasejs11.6.1firebase-firestore.js;
+    import { setLogLevel } from httpswww.gstatic.comfirebasejs11.6.1firebase-firestore.js;
+
+     Set Firestore log level for debugging
+    setLogLevel('Debug');
+
+     Global variables for Firebase configuration, provided by the runtime environment
+    const appId = typeof __app_id !== 'undefined'  __app_id  'default-app-id';
+    const firebaseConfig = typeof __firebase_config !== 'undefined'  JSON.parse(__firebase_config)  null;
+    const initialAuthToken = typeof __initial_auth_token !== 'undefined'  __initial_auth_token  null;
+    
+    let db, auth, userId = null;
+    let isAdminLoggedIn = false;
+    const ADMIN_PASSWORD = 108;  🚨注意：本番環境ではこの方法を使用しないでください。
+
+     UI elements
+    const userView = document.getElementById('user-view');
+    const adminView = document.getElementById('admin-view');
+    const nicknameInput = document.getElementById('nickname-input');
+    const pointsInput = document.getElementById('points-input');
+    const submitButton = document.getElementById('submit-button');
+    const leaderboardList = document.getElementById('leaderboard-list');
+    const adminLeaderboardList = document.getElementById('admin-leaderboard-list');
+    const userInfoContainer = document.getElementById('user-info');
+    const userIdDisplay = document.getElementById('user-id');
+    const userRankDisplay = document.getElementById('user-rank');
+    const messageContainer = document.getElementById('message-container');
+    const adminLoginSection = document.getElementById('admin-login-section');
+    const adminPasswordInput = document.getElementById('admin-password');
+    const adminLoginButton = document.getElementById('admin-login-button');
+    const adminLogoutButton = document.getElementById('admin-logout-button');
+
+    
+      Shows a custom modal message.
+      @param {string} message The message to display.
+      @param {string} type The type of message ('success', 'error', or 'confirm').
+      @param {Function} [onConfirm] The callback function for confirmation.
+     
+    const showMessage = (message, type, onConfirm = null) = {
+        const overlay = document.createElement('div');
+        overlay.className = 'message-overlay';
+        overlay.onclick = () = {
+            messageContainer.innerHTML = '';
+        };
+
+        const box = document.createElement('div');
+        box.className = `message-box ${type === 'error'  'text-red-600'  'text-green-600'}`;
+        
+        let buttonsHtml = '';
+        if (type === 'confirm') {
+            buttonsHtml = `
+                button class=btn btn-red mt-4 px-6 mr-2 id=confirm-yes-btn削除button
+                button class=btn px-6 mt-4 id=confirm-no-btnキャンセルbutton
+            `;
+        } else {
+            buttonsHtml = `button class=btn mt-4 px-6 onclick=this.closest('.message-overlay').remove()閉じるbutton`;
+        }
+        
+        box.innerHTML = `
+            p class=font-bold text-xl mb-4${type === 'error'  'エラー'  (type === 'success'  '成功'  '確認')}p
+            p class=text-base${message}p
+            ${buttonsHtml}
+        `;
+        overlay.appendChild(box);
+        messageContainer.appendChild(overlay);
+
+        if (type === 'confirm') {
+            document.getElementById('confirm-yes-btn').onclick = () = {
+                if (onConfirm) onConfirm();
+                overlay.remove();
+            };
+            document.getElementById('confirm-no-btn').onclick = () = {
+                overlay.remove();
+            };
+        }
+    };
+
+    
+      Initializes Firebase and authenticates the user.
+     
+    const initializeFirebase = async () = {
+        try {
+            if (!firebaseConfig) {
+                showMessage('Firebase設定が見つかりません。', 'error');
+                return;
+            }
+            const app = initializeApp(firebaseConfig);
+            auth = getAuth(app);
+            db = getFirestore(app);
+
+             Use the provided custom token for sign-in or sign in anonymously if not available.
+            if (initialAuthToken) {
+                await signInWithCustomToken(auth, initialAuthToken);
+            } else {
+                await signInAnonymously(auth);
+            }
+
+             Listen for auth state changes and update UI
+            onAuthStateChanged(auth, (user) = {
+                if (user) {
+                    userId = user.uid;
+                    userIdDisplay.textContent = userId;
+                    userInfoContainer.classList.remove('hidden');
+                    console.log(User signed in with ID, userId);
+                    startLeaderboardListener();
+                } else {
+                    console.log(User is signed out.);
+                    userInfoContainer.classList.add('hidden');
+                    userId = null;
+                }
+            });
+        } catch (error) {
+            console.error(Firebase initialization or authentication failed, error);
+            showMessage(`初期化に失敗しました ${error.message}`, 'error');
+        }
+    };
+    
+    
+      Submits the user's data to Firestore.
+     
+    const submitData = async () = {
+        const nickname = nicknameInput.value.trim();
+        const points = parseInt(pointsInput.value, 10);
+
+        if (!userId) {
+            showMessage('ユーザー認証が完了していません。もう一度お試しください。', 'error');
+            return;
+        }
+
+        if (nickname ===   isNaN(points)  points  0) {
+            showMessage('ニックネームと有効なポイントを入力してください。', 'error');
+            return;
+        }
+
+        try {
+             Document path for public data
+            const docRef = doc(db, `artifacts${appId}publicdataleaderboard`, userId);
+            const data = {
+                nickname,
+                points,
+                timestamp new Date()
+            };
+            await setDoc(docRef, data, { merge true });
+            showMessage('ポイントを正常に送信しました！', 'success');
+        } catch (e) {
+            console.error(Error submitting document , e);
+            showMessage(`送信中にエラーが発生しました ${e.message}`, 'error');
+        }
+    };
+
+    
+      Starts listening to the leaderboard collection for real-time updates.
+     
+    const startLeaderboardListener = () = {
+        if (!db) {
+            console.error(Firestore database is not initialized.);
+            return;
+        }
+        
+        const q = query(collection(db, `artifacts${appId}publicdataleaderboard`));
+        
+         onSnapshot listens for real-time changes
+        onSnapshot(q, (querySnapshot) = {
+            let leaderboard = [];
+            querySnapshot.forEach((doc) = {
+                leaderboard.push({ id doc.id, ...doc.data() });
+            });
+            
+             Sort the data by points in descending order in JavaScript
+            leaderboard.sort((a, b) = b.points - a.points);
+            
+             Render the UI based on admin status
+            updateUI(leaderboard);
+        }, (error) = {
+            console.error(Error fetching leaderboard , error);
+            showMessage(`ランキングの取得に失敗しました ${error.message}`, 'error');
+        });
+    };
+
+    
+      Updates the entire UI based on the current state.
+      @param {ArrayObject} leaderboard The sorted array of leaderboard data.
+     
+    const updateUI = (leaderboard) = {
+        if (isAdminLoggedIn) {
+            userView.classList.add('hidden');
+            adminView.classList.remove('hidden');
+            renderAdminLeaderboard(leaderboard);
+        } else {
+            userView.classList.remove('hidden');
+            adminView.classList.add('hidden');
+            renderUserLeaderboard(leaderboard);
+            findUserRank(leaderboard);
+        }
+    }
+
+    
+      Renders the leaderboard list for users.
+      @param {ArrayObject} leaderboard The sorted array of leaderboard data.
+     
+    const renderUserLeaderboard = (leaderboard) = {
+        leaderboardList.innerHTML = '';  Clear existing list
+        if (leaderboard.length === 0) {
+            leaderboardList.innerHTML = `li class=text-center text-gray-500まだ誰も参加していません。li`;
+            return;
+        }
+        
+        leaderboard.forEach((entry, index) = {
+            const rank = index + 1;
+            const listItem = document.createElement('li');
+            listItem.className = `p-4 rounded-lg flex justify-between items-center transition-all duration-300 ${entry.id === userId  'bg-indigo-100 font-bold'  'bg-gray-50'}`;
+            
+            listItem.innerHTML = `
+                div class=flex items-center space-x-4
+                    span class=text-xl font-bold text-gray-600 w-8 text-center${rank}.span
+                    span class=text-lg${entry.nickname}span
+                div
+                div class=text-lg font-semibold text-gray-700${entry.points} ポイントdiv
+            `;
+            leaderboardList.appendChild(listItem);
+        });
+    };
+    
+    
+      Renders the leaderboard list for admins.
+      @param {ArrayObject} leaderboard The sorted array of leaderboard data.
+     
+    const renderAdminLeaderboard = (leaderboard) = {
+        adminLeaderboardList.innerHTML = '';  Clear existing list
+        if (leaderboard.length === 0) {
+            adminLeaderboardList.innerHTML = `li class=text-center text-gray-500ランキングは空です。li`;
+            return;
+        }
+        
+        leaderboard.forEach((entry, index) = {
+            const rank = index + 1;
+            const listItem = document.createElement('li');
+            listItem.className = `p-4 rounded-lg flex justify-between items-center transition-all duration-300 bg-gray-50`;
+            
+            listItem.innerHTML = `
+                div class=flex items-center space-x-4
+                    span class=text-xl font-bold text-gray-600 w-8 text-center${rank}.span
+                    span class=text-lg${entry.nickname}span
+                div
+                div class=text-lg font-semibold text-gray-700 flex items-center space-x-2
+                    span${entry.points} ポイントspan
+                    button class=btn btn-red text-sm py-1 px-2 data-doc-id=${entry.id}削除button
+                div
+            `;
+            adminLeaderboardList.appendChild(listItem);
+
+            const deleteButton = listItem.querySelector('button');
+            deleteButton.addEventListener('click', () = {
+                const docId = deleteButton.getAttribute('data-doc-id');
+                showMessage(`本当にこのエントリーを削除しますか？`, 'confirm', () = deleteEntry(docId));
+            });
+        });
+    };
+
+    
+      Finds and displays the user's rank.
+      @param {ArrayObject} leaderboard The sorted array of leaderboard data.
+     
+    const findUserRank = (leaderboard) = {
+        if (!userId) {
+            userRankDisplay.textContent = '---';
+            return;
+        }
+
+        const userEntry = leaderboard.find(entry = entry.id === userId);
+        if (userEntry) {
+            const userIndex = leaderboard.indexOf(userEntry);
+            userRankDisplay.textContent = `${userIndex + 1}位`;
+        } else {
+            userRankDisplay.textContent = '未登録';
+        }
+    };
+    
+    
+      Handles admin login.
+     
+    const loginAsAdmin = () = {
+        if (adminPasswordInput.value === ADMIN_PASSWORD) {
+            isAdminLoggedIn = true;
+            updateUI([]);  Empty array to trigger UI update
+            showMessage('管理者としてログインしました。', 'success');
+        } else {
+            showMessage('パスワードが間違っています。', 'error');
+        }
+    };
+
+    
+      Handles admin logout.
+     
+    const logoutAsAdmin = () = {
+        isAdminLoggedIn = false;
+        adminPasswordInput.value = '';
+        updateUI([]);  Empty array to trigger UI update
+        showMessage('ログアウトしました。', 'success');
+    };
+
+    
+      Deletes a document from the leaderboard.
+      @param {string} docId The ID of the document to delete.
+     
+    const deleteEntry = async (docId) = {
+        try {
+            const docRef = doc(db, `artifacts${appId}publicdataleaderboard`, docId);
+            await deleteDoc(docRef);
+            showMessage('ランキング項目を削除しました。', 'success');
+        } catch (e) {
+            console.error(Error removing document , e);
+            showMessage(`削除中にエラーが発生しました ${e.message}`, 'error');
+        }
+    };
+
+     Event listeners
+    submitButton.addEventListener('click', submitData);
+    adminLoginButton.addEventListener('click', loginAsAdmin);
+    adminLogoutButton.addEventListener('click', logoutAsAdmin);
+    
+     Initialize the app on window load
+    window.onload = initializeFirebase;
+
+script
+body
+html
